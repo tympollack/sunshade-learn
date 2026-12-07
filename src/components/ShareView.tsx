@@ -13,6 +13,7 @@ import {
 } from 'lucide-react';
 import { Domain, Entry, CultivationEvent, VerifiableCredential } from '../types';
 import { supabase } from '../lib/supabase';
+import { getSafeExternalHref } from '../lib/links';
 
 interface ShareViewProps {
   token: string;
@@ -236,17 +237,24 @@ export const ShareView: React.FC<ShareViewProps> = ({ token }) => {
                     </h3>
                   </div>
 
-                  {entry.source_uri && (
-                    <a
-                      href={entry.source_uri}
-                      target="_blank"
-                      rel="noopener noreferrer"
-                      className="text-xs text-burnt hover:underline flex items-center space-x-1 self-start sm:self-auto"
-                    >
-                      <span>Source [{entry.source_kind.toUpperCase()}]</span>
-                      <ExternalLink className="w-3 h-3" />
-                    </a>
-                  )}
+                  {entry.source_uri && (() => {
+                    const safeHref = getSafeExternalHref(entry.source_uri);
+                    return safeHref ? (
+                      <a
+                        href={safeHref}
+                        target="_blank"
+                        rel="noopener noreferrer"
+                        className="text-xs text-burnt hover:underline flex items-center space-x-1 self-start sm:self-auto"
+                      >
+                        <span>Source [{entry.source_kind.toUpperCase()}]</span>
+                        <ExternalLink className="w-3 h-3" />
+                      </a>
+                    ) : (
+                      <span className="text-xs font-mono text-subtle self-start sm:self-auto">
+                        Source [{entry.source_kind.toUpperCase()}]: {entry.source_uri}
+                      </span>
+                    );
+                  })()}
                 </div>
               </div>
             ))

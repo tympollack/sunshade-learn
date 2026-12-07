@@ -13,6 +13,39 @@ import { DeleteLedgerModal } from './components/DeleteLedgerModal';
 import { ShareView } from './components/ShareView';
 import { MentorSignoffView } from './components/MentorSignoffView';
 import { Loader2, Plus, BookOpen } from 'lucide-react';
+import {
+  AnalyticsProvider,
+  useAnalyticsEvent,
+  useAnalyticsPageview,
+} from '@digitalcanopy/analytics/react';
+import {
+  ANALYTICS_APP_ID,
+  classifyPublicLandingClick,
+  resolvePublicAnalyticsEndpoint,
+} from './lib/analytics';
+
+const PublicLandingWithAnalytics: React.FC = () => {
+  useAnalyticsPageview('/');
+  const track = useAnalyticsEvent();
+
+  const handleContainerClick = (event: React.MouseEvent<HTMLDivElement>) => {
+    const target = event.target;
+    if (!(target instanceof Element)) return;
+    const anchor = target.closest('a[href]');
+    if (!anchor) return;
+    const href = anchor.getAttribute('href') || '';
+    const telemetry = classifyPublicLandingClick(href, Boolean(anchor.closest('header')));
+    if (telemetry) {
+      track(telemetry.name, { section: telemetry.section });
+    }
+  };
+
+  return (
+    <div onClick={handleContainerClick}>
+      <UnauthenticatedLanding />
+    </div>
+  );
+};
 
 export const App: React.FC = () => {
   // Routing checks (supports both /share/:token, /blueprint/share/:token, /signoff/:token, /blueprint/signoff/:token)
@@ -103,7 +136,16 @@ export const App: React.FC = () => {
 
   // Unauthenticated Citizen Landing
   if (!user) {
-    return <UnauthenticatedLanding />;
+    return (
+      <AnalyticsProvider
+        appId={ANALYTICS_APP_ID}
+        endpoint={resolvePublicAnalyticsEndpoint()}
+        batchSize={5}
+        flushIntervalMs={2500}
+      >
+        <PublicLandingWithAnalytics />
+      </AnalyticsProvider>
+    );
   }
 
   return (
