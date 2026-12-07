@@ -6,7 +6,7 @@
 
 export function deriveTitleFromUrl(rawUri: string): string | null {
   const trimmed = rawUri.trim();
-  if (!trimmed.startsWith('http://') && !trimmed.startsWith('https://')) return null;
+  if (!/^https?:\/\//i.test(trimmed)) return null;
   try {
     const parsed = new URL(trimmed);
     const host = parsed.hostname.replace(/^www\./, '');
