@@ -9,6 +9,7 @@ import {
 } from 'lucide-react';
 import { Entry } from '../types';
 import { supabase } from '../lib/supabase';
+import { getSafeExternalHref } from '../lib/links';
 
 interface MentorSignoffViewProps {
   token: string;
@@ -156,20 +157,27 @@ export const MentorSignoffView: React.FC<MentorSignoffViewProps> = ({ token }) =
               <h1 className="text-2xl font-bold text-crisp mt-1">
                 {entry.title}
               </h1>
-              {entry.source_uri && (
-                <div className="mt-2 flex items-center space-x-1.5 text-xs text-cyanic">
-                  <span className="text-subtle">Source:</span>
-                  <a
-                    href={entry.source_uri}
-                    target="_blank"
-                    rel="noopener noreferrer"
-                    className="hover:underline flex items-center space-x-1"
-                  >
-                    <span>{entry.source_uri}</span>
-                    <ExternalLink className="w-3.5 h-3.5" />
-                  </a>
-                </div>
-              )}
+              {entry.source_uri && (() => {
+                const safeHref = getSafeExternalHref(entry.source_uri);
+                return (
+                  <div className="mt-2 flex items-center space-x-1.5 text-xs text-cyanic">
+                    <span className="text-subtle">Source:</span>
+                    {safeHref ? (
+                      <a
+                        href={safeHref}
+                        target="_blank"
+                        rel="noopener noreferrer"
+                        className="hover:underline flex items-center space-x-1"
+                      >
+                        <span>{safeHref}</span>
+                        <ExternalLink className="w-3.5 h-3.5" />
+                      </a>
+                    ) : (
+                      <span className="font-mono text-subtle">{entry.source_uri}</span>
+                    )}
+                  </div>
+                );
+              })()}
             </div>
 
             {/* Sign-Off Form */}
