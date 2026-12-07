@@ -9,7 +9,7 @@
  * Env / Flags:
  *   --url <url> / SUNSHADE_AUDIT_URL   Optional pre-running base URL
  *   --port <port>                      Local vite preview port (default: 4173)
- *   --skip-build                       Skip building dist/ if missing
+ *   --skip-build                       Reuse existing dist/ instead of rebuilding before preview
  */
 import fs from 'node:fs';
 import path from 'node:path';
@@ -133,7 +133,9 @@ async function runInternalControlOverflowChecks(baseUrl, routes, viewports, exec
           const errorListener = (err) => pageErrors.push(err?.message || String(err));
           page.on('pageerror', errorListener);
 
-          const targetUrl = `${baseUrl}${route.startsWith('/') ? route : `/${route}`}`;
+          const targetUrl = /^https?:\/\//.test(route)
+            ? route
+            : `${baseUrl}${route.startsWith('/') ? route : `/${route}`}`;
           await page.goto(targetUrl, { waitUntil: 'domcontentloaded', timeout: 15000 });
           await page.waitForSelector('h1', { timeout: 10000 });
 
@@ -195,9 +197,11 @@ async function main() {
   try {
     if (!targetUrl) {
       const distIndex = path.join(REPO_ROOT, 'dist', 'index.html');
-      if (!options.skipBuild && !fs.existsSync(distIndex)) {
-        console.log('[dod:ui] dist/index.html missing — running npm run build...');
+      if (!options.skipBuild) {
+        console.log('[dod:ui] Building bundle for local preview audit...');
         await runCommand('npm', ['run', 'build'], REPO_ROOT);
+      } else if (!fs.existsSync(distIndex)) {
+        throw new Error('dist/index.html does not exist and --skip-build was set. Run `npm run build` first.');
       }
 
       const viteBin = path.join(REPO_ROOT, 'node_modules', 'vite', 'bin', 'vite.js');
