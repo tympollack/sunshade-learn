@@ -263,4 +263,20 @@ describe('Proof-of-Cultivation Cryptographic Hash Chaining', () => {
     expect(mismatchedRoot.valid).toBe(false);
     expect(mismatchedRoot.reason).toMatch(/Chain root hash mismatch/);
   });
+
+  it('rejects incomplete archives missing event arrays while accepting explicit empty chains', async () => {
+    const missingEvents = await verifyCultivationChain({} as Record<string, unknown>);
+    expect(missingEvents.valid).toBe(false);
+    expect(missingEvents.reason).toMatch(/Incomplete archive/);
+
+    const explicitEmpty = await verifyCultivationChain({ cultivation_events: [] });
+    expect(explicitEmpty.valid).toBe(true);
+    expect(explicitEmpty.totalEvents).toBe(0);
+    expect(explicitEmpty.rootHash).toBe('GENESIS');
+
+    const legacyEmpty = await verifyCultivationChain({ events: [] });
+    expect(legacyEmpty.valid).toBe(true);
+    expect(legacyEmpty.totalEvents).toBe(0);
+    expect(legacyEmpty.rootHash).toBe('GENESIS');
+  });
 });

@@ -114,7 +114,7 @@ async function authenticateUser(request: Request, env: Env) {
 /**
  * Fetches all rows from a table in pages of 1000 so exports never silently truncate
  */
-async function fetchAllOrderedRows<T>(
+export async function fetchAllOrderedRows<T>(
   supabase: ReturnType<typeof createScopedClient>,
   table: string,
   orderColumn: string
@@ -128,6 +128,7 @@ async function fetchAllOrderedRows<T>(
       .from(table)
       .select('*')
       .order(orderColumn, { ascending: true })
+      .order('id', { ascending: true })
       .range(offset, offset + PAGE_SIZE - 1);
 
     if (error) {
