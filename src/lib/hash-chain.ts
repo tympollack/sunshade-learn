@@ -65,9 +65,22 @@ export async function verifyCultivationChain(
   input: CultivationEvent[] | DigitalBackpackArchive
 ): Promise<ChainVerificationResult> {
   const now = new Date().toISOString();
+  const hasEventsArray = Array.isArray(input)
+    ? true
+    : Array.isArray(input?.cultivation_events) || Array.isArray(input?.events);
+
+  if (!hasEventsArray) {
+    return {
+      valid: false,
+      totalEvents: 0,
+      verifiedAt: now,
+      reason: 'Incomplete archive: missing cultivation_events or events array',
+    };
+  }
+
   const events: CultivationEvent[] = Array.isArray(input)
     ? input
-    : input?.cultivation_events || input?.events || [];
+    : (Array.isArray(input?.cultivation_events) ? input.cultivation_events : input?.events)!;
   const expectedRootHash = !Array.isArray(input) ? input?.chain_root_hash : undefined;
 
   if (!events || events.length === 0) {
