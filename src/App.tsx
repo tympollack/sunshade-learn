@@ -13,16 +13,55 @@ import { DeleteLedgerModal } from './components/DeleteLedgerModal';
 import { ShareView } from './components/ShareView';
 import { MentorSignoffView } from './components/MentorSignoffView';
 import { Loader2, Plus, BookOpen } from 'lucide-react';
+import {
+  AnalyticsProvider,
+  useAnalyticsEvent,
+  useAnalyticsPageview,
+} from '@digitalcanopy/analytics/react';
+import {
+  ANALYTICS_APP_ID,
+  classifyPublicLandingClick,
+  resolvePublicAnalyticsEndpoint,
+} from './lib/analytics';
+
+const PublicLandingWithAnalytics: React.FC = () => {
+  useAnalyticsPageview('/');
+  const track = useAnalyticsEvent();
+
+  const handleContainerClick = (event: React.MouseEvent<HTMLDivElement>) => {
+    const target = event.target;
+    if (!(target instanceof Element)) return;
+    const anchor = target.closest('a[href]');
+    if (!anchor) return;
+    const href = anchor.getAttribute('href') || '';
+    const telemetry = classifyPublicLandingClick(href, Boolean(anchor.closest('header')));
+    if (telemetry) {
+      track(telemetry.name, { section: telemetry.section });
+    }
+  };
+
+  return (
+    <div onClick={handleContainerClick}>
+      <UnauthenticatedLanding />
+    </div>
+  );
+};
 
 export const App: React.FC = () => {
-  // Routing checks
+  // Routing checks (supports both /share/:token, /blueprint/share/:token, /signoff/:token, /blueprint/signoff/:token)
   const pathname = typeof window !== 'undefined' ? window.location.pathname : '/';
-  if (pathname.startsWith('/share/')) {
-    const token = pathname.replace('/share/', '').trim();
+  if (pathname.startsWith('/share/') || pathname.startsWith('/blueprint/share/')) {
+    const token = pathname
+      .replace(/^\/blueprint\/share\//, '')
+      .replace(/^\/share\//, '')
+      .trim();
     return <ShareView token={token} />;
   }
-  if (pathname.startsWith('/signoff/')) {
-    const token = pathname.replace('/signoff/', '').trim();
+  if (pathname.startsWith('/signoff/') || pathname.startsWith('/blueprint/signoff/')) {
+    const token = pathname
+      .replace(/^\/blueprint\/signoff\//, '')
+      .replace(/^\/signoff\//, '')
+      .trim();
     return <MentorSignoffView token={token} />;
   }
 
@@ -97,7 +136,16 @@ export const App: React.FC = () => {
 
   // Unauthenticated Citizen Landing
   if (!user) {
-    return <UnauthenticatedLanding />;
+    return (
+      <AnalyticsProvider
+        appId={ANALYTICS_APP_ID}
+        endpoint={resolvePublicAnalyticsEndpoint()}
+        batchSize={5}
+        flushIntervalMs={2500}
+      >
+        <PublicLandingWithAnalytics />
+      </AnalyticsProvider>
+    );
   }
 
   return (
@@ -185,7 +233,7 @@ export const App: React.FC = () => {
 
           {/* Right Column: Longitudinal Trajectory Timeline */}
           <div className="space-y-6">
-            <TrajectoryTimeline events={events} />
+            <TrajectoryTimeline events={events} domains={domains} entries={entries} />
           </div>
 
         </div>
@@ -207,7 +255,6 @@ export const App: React.FC = () => {
         isOpen={Boolean(socraticEntry)}
         onClose={() => setSocraticEntry(null)}
         onCultivated={() => {
-          setSocraticEntry(null);
           fetchLedgerData();
         }}
       />

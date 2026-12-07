@@ -7,6 +7,7 @@
     "dev": "vite",
     "build": "tsc -b && vite build",
     "preview": "vite preview",
+    "dod:ui": "node scripts/dod-ui-check.mjs",
     "worker:dev": "wrangler dev",
     "worker:deploy": "npm run build && wrangler deploy",
     "deploy": "npm run build && wrangler deploy",
@@ -15,6 +16,9 @@
     "test": "vitest run"
   },
   "dependencies": {
+    "@digitalcanopy/analytics": "^0.2.0",
+    "@digitalcanopy/links": "^1.0.1",
+    "@digitalcanopy/ui": "^0.4.0",
     "@supabase/ssr": "^0.5.2",
     "@supabase/supabase-js": "^2.48.1",
     "clsx": "^2.1.1",

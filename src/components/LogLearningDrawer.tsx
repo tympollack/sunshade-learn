@@ -2,6 +2,8 @@ import React, { useState, useEffect } from 'react';
 import { X, BookOpen, Link, FolderPlus, Globe, Code, FileText, CheckCircle2, Award, Sparkles, Loader2 } from 'lucide-react';
 import { Domain, SourceKind, CredentialPath } from '../types';
 import { supabase } from '../lib/supabase';
+import { hasSurveillanceTokens, sanitizeLearningUri } from '../lib/links';
+import { resolveSourceUriTitleState } from '../lib/entry-title';
 
 interface LogLearningDrawerProps {
   isOpen: boolean;
@@ -22,6 +24,8 @@ export const LogLearningDrawer: React.FC<LogLearningDrawerProps> = ({
   
   // Custom Entry State
   const [title, setTitle] = useState('');
+  const [isTitleManuallyEdited, setIsTitleManuallyEdited] = useState(false);
+  const [isTitleAutoDerived, setIsTitleAutoDerived] = useState(false);
   const [sourceKind, setSourceKind] = useState<SourceKind>('web_url');
   const [sourceUri, setSourceUri] = useState('');
   const [selectedDomainId, setSelectedDomainId] = useState<string>('');
@@ -54,7 +58,10 @@ export const LogLearningDrawer: React.FC<LogLearningDrawerProps> = ({
       setSourceKind('sunshade_docs');
       const docSlug = slugParam || 'sunshade-docs';
       setTitle(titleParam || `Documentation: ${docSlug}`);
-      setSourceUri(urlParam || `https://docs.sunshade.icu/${docSlug}`);
+      setIsTitleManuallyEdited(true);
+      setIsTitleAutoDerived(false);
+      const safeDocUri = urlParam ? sanitizeLearningUri(urlParam) : null;
+      setSourceUri(safeDocUri || `https://docs.sunshade.icu/${docSlug}`);
       setSourceMetadata({
         source: 'docs',
         slug: slugParam,
@@ -62,8 +69,13 @@ export const LogLearningDrawer: React.FC<LogLearningDrawerProps> = ({
         deep_linked: true,
       });
     } else if (urlParam) {
-      setSourceUri(urlParam);
-      if (titleParam) setTitle(titleParam);
+      const safeUrlParam = sanitizeLearningUri(urlParam);
+      if (safeUrlParam) setSourceUri(safeUrlParam);
+      if (titleParam) {
+        setTitle(titleParam);
+        setIsTitleManuallyEdited(true);
+        setIsTitleAutoDerived(false);
+      }
     }
 
     if (domainParam) {
@@ -79,6 +91,18 @@ export const LogLearningDrawer: React.FC<LogLearningDrawerProps> = ({
       setSelectedDomainId(domains[0].id);
     }
   }, [domains]);
+
+  const handleSourceUriChange = (nextUri: string) => {
+    setSourceUri(nextUri);
+    const nextTitleState = resolveSourceUriTitleState(nextUri, {
+      title,
+      isTitleManuallyEdited,
+      isTitleAutoDerived,
+    });
+    setTitle(nextTitleState.title);
+    setIsTitleManuallyEdited(nextTitleState.isTitleManuallyEdited);
+    setIsTitleAutoDerived(nextTitleState.isTitleAutoDerived);
+  };
 
   // Load Seeded Credential Paths when tab switched
   useEffect(() => {
@@ -129,6 +153,12 @@ export const LogLearningDrawer: React.FC<LogLearningDrawerProps> = ({
       return;
     }
 
+    const cleanSourceUri = sanitizeLearningUri(sourceUri);
+    if (cleanSourceUri === null) {
+      setError('Unsupported or unsafe URI scheme. Use an https:// link or plain text reference.');
+      return;
+    }
+
     setIsSubmitting(true);
     try {
       const { data: { user } } = await supabase.auth.getUser();
@@ -171,7 +201,7 @@ export const LogLearningDrawer: React.FC<LogLearningDrawerProps> = ({
           domain_id: domainId,
           title: title.trim(),
           source_kind: sourceKind,
-          source_uri: sourceUri.trim() || null,
+          source_uri: cleanSourceUri || null,
           source_meta: sourceMetadata,
           current_stage: 'seeded',
         })
@@ -187,7 +217,7 @@ export const LogLearningDrawer: React.FC<LogLearningDrawerProps> = ({
         p_entry_id: newEntry.id,
         p_stage: 'seeded',
         p_synthesis_notes: 'Initial knowledge seed captured into ledger.',
-        p_artifact_uri: sourceUri.trim() || null,
+        p_artifact_uri: cleanSourceUri || null,
         p_attestation_kind: 'self_synthesis',
         p_payload_json: {
           source_kind: sourceKind,
@@ -201,6 +231,8 @@ export const LogLearningDrawer: React.FC<LogLearningDrawerProps> = ({
 
       // Reset form
       setTitle('');
+      setIsTitleManuallyEdited(false);
+      setIsTitleAutoDerived(false);
       setSourceUri('');
       setIsCreatingNewDomain(false);
       setNewDomainTitle('');
@@ -341,7 +373,11 @@ export const LogLearningDrawer: React.FC<LogLearningDrawerProps> = ({
                     type="text"
                     required
                     value={title}
-                    onChange={(e) => setTitle(e.target.value)}
+                    onChange={(e) => {
+                      setTitle(e.target.value);
+                      setIsTitleManuallyEdited(e.target.value.trim().length > 0);
+                      setIsTitleAutoDerived(false);
+                    }}
                     placeholder="e.g. Distributed Consensus in Raft"
                     className="w-full px-3.5 py-2.5 bg-[#0c0a09] border border-[#262422] focus:border-burnt rounded-lg text-sm text-crisp placeholder-subtle/50 outline-none transition-colors"
                   />
@@ -451,10 +487,15 @@ export const LogLearningDrawer: React.FC<LogLearningDrawerProps> = ({
                   <input
                     type="text"
                     value={sourceUri}
-                    onChange={(e) => setSourceUri(e.target.value)}
+                    onChange={(e) => handleSourceUriChange(e.target.value)}
                     placeholder="https://... or ISBN / Chapter"
                     className="w-full px-3.5 py-2.5 bg-[#0c0a09] border border-[#262422] focus:border-burnt rounded-lg text-sm text-crisp placeholder-subtle/50 outline-none transition-colors"
                   />
+                  {hasSurveillanceTokens(sourceUri) && (
+                    <p className="mt-1.5 text-[11px] font-mono text-cyanic">
+                      Ad-tech tracking parameters detected — they will be stripped on save.
+                    </p>
+                  )}
                 </div>
               </form>
             )}

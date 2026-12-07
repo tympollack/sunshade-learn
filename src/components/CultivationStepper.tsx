@@ -13,6 +13,7 @@ import {
 } from 'lucide-react';
 import { Entry, CultivationStage } from '../types';
 import { supabase } from '../lib/supabase';
+import { sanitizeLearningUri } from '../lib/links';
 
 interface CultivationStepperProps {
   item: Entry;
@@ -88,16 +89,22 @@ export const CultivationStepper: React.FC<CultivationStepperProps> = ({
       return;
     }
 
+    const cleanArtifactUrl = sanitizeLearningUri(artifactUrl);
+    if (cleanArtifactUrl === null) {
+      setError('Unsupported or unsafe artifact URL scheme. Use an https:// link.');
+      return;
+    }
+
     setIsSaving(true);
     try {
       const { error: rpcErr } = await supabase.rpc('append_cultivation_event', {
         p_entry_id: item.id,
         p_stage: 'applied',
         p_synthesis_notes: appliedNotes.trim() || null,
-        p_artifact_uri: artifactUrl.trim() || null,
+        p_artifact_uri: cleanArtifactUrl || null,
         p_attestation_kind: 'self_synthesis',
         p_payload_json: {
-          artifact_url: artifactUrl.trim() || null,
+          artifact_url: cleanArtifactUrl || null,
           applied_notes: appliedNotes.trim() || null,
         },
       });
