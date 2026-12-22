@@ -29,9 +29,14 @@ describe('Cloudflare Worker API Routes (worker/index.ts)', () => {
     expect(typeof data.uptime).toBe('number');
 
     // Verify mandatory security headers
+    expect(response.headers.get('Strict-Transport-Security')).toBe('max-age=63072000; includeSubDomains; preload');
     expect(response.headers.get('X-Frame-Options')).toBe('SAMEORIGIN');
     expect(response.headers.get('X-Content-Type-Options')).toBe('nosniff');
     expect(response.headers.get('Referrer-Policy')).toBe('strict-origin-when-cross-origin');
+    expect(response.headers.get('Permissions-Policy')).toContain('camera=()');
+    expect(response.headers.get('Content-Security-Policy-Report-Only')).toContain('https://auth.sunshade.icu');
+    expect(response.headers.get('Content-Security-Policy-Report-Only')).toContain('https://hub.sunshade.icu');
+    expect(response.headers.get('Content-Security-Policy')).toBeNull();
   });
 
   it('GET /api/health includes detailed metrics when internal token is provided', async () => {
