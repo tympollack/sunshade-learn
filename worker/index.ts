@@ -1,16 +1,32 @@
 import { createClient } from '@supabase/supabase-js';
+import { buildSecurityHeaders, createSunshadeCspDirectives } from '@digitalcanopy/security';
 import type { Env, Domain, Entry, CultivationEvent, VerifiableCredential } from './types';
 import { verifyCultivationChain, sha256Hex } from '../src/lib/hash-chain';
 
 const WORKER_START_TIME = Date.now();
 
+const SECURITY_HEADERS = buildSecurityHeaders({
+  environment: 'production',
+  csp: createSunshadeCspDirectives({
+    environment: 'production',
+    additionalConnectSrc: [
+      'https://auth.sunshade.icu',
+      'https://hub.sunshade.icu',
+      'https://hub-stag.sunshade.icu',
+      'https://*.sunshade.icu',
+    ],
+  }),
+  cspReportOnly: true,
+  hsts: true,
+});
+
 /**
  * Standard Security Headers applied to all responses
  */
 function applySecurityHeaders(headers: Headers): Headers {
-  headers.set('X-Frame-Options', 'SAMEORIGIN');
-  headers.set('X-Content-Type-Options', 'nosniff');
-  headers.set('Referrer-Policy', 'strict-origin-when-cross-origin');
+  for (const header of SECURITY_HEADERS) {
+    headers.set(header.key, header.value);
+  }
   return headers;
 }
 
