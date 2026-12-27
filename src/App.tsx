@@ -65,6 +65,12 @@ export const App: React.FC = () => {
     return <MentorSignoffView token={token} />;
   }
 
+  return <LedgerApp />;
+};
+
+// Ledger shell extracted so hook order is statically unconditional:
+// the share/signoff routing early-returns above must not precede hooks.
+const LedgerApp: React.FC = () => {
   // Auth State
   const [sessionLoading, setSessionLoading] = useState(true);
   const [user, setUser] = useState<{ id: string; email?: string } | null>(null);
